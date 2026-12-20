@@ -3348,6 +3348,89 @@ mod tests {
         assert_eq!(default_keys_in("tab.window.clean", Some("F11"), false), ["F11"], "the desktop keeps it");
         assert_eq!(default_keys_in("edit.redo", Some("Ctrl+Y"), true), ["Ctrl+Y", "Ctrl+Shift+Z"], "only F11 is the browser's own");
     }
+
+    /// #35580: a key bound to either Edit Feature command opens the editor of the one feature
+    /// selected in the History (or the Browser) instead of running `timeline.edit` or
+    /// `timeline.redefine` with no `feature`. With none or several selected it says what to
+    /// pick, and no command runs. Command search lists both commands, which now do something
+    /// when started.
+    #[test]
+    fn edit_feature_shortcuts_edit_the_selected_feature() {
+        let mut h = crate::scenario::Harness::new();
+        h.app.home.open = false;
+        h.frames(2);
+        h.app.run("solid.box", json!({"length": 20, "width": 20, "height": 10})).unwrap();
+        h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [40, 0, 0]})).unwrap();
+        let features: Vec<u64> = h.app.session.doc.features.iter().map(|f| f.id).collect();
+        assert_eq!(features.len(), 2, "two boxes");
+        let shortcuts = [("timeline.edit", "Ctrl+Alt+E", "E"), ("timeline.redefine", "Ctrl+Alt+R", "R")];
+        for (id, chord, _) in shortcuts {
+            bind(&mut h.app, id, chord, false).unwrap_or_else(|why| panic!("{id} -> {chord}: {why}"));
+        }
+        h.frames(1);
+
+        // Nothing selected: the shortcut says what to pick, does not run the command with no
+        // `feature`, and opens no editor.
+        h.app.run("select.clear", json!({})).unwrap();
+        for (id, _, key) in shortcuts {
+            h.app.status = None;
+            h.step(&json!({"key": key, "cmd": true, "alt": true})).unwrap();
+            h.frames(2);
+            assert!(h.app.dialog.is_none() && h.app.tool.is_none(), "{id} opened nothing with nothing selected");
+            let (text, _, error) = h.app.status.clone().unwrap_or_else(|| panic!("{id} says what to pick"));
+            assert!(!error, "{id}: {text}");
+            assert_eq!(text, h.app.tr_by_id("ui.edit_feature_select_first"), "{id}: {text}");
+        }
+
+        // One feature selected: either command opens that feature's own editor.
+        for (id, _, key) in shortcuts {
+            h.app.run("select.clear", json!({})).unwrap();
+            h.app.run("select.set", json!({"items": [{"type": "feature", "id": features[0]}]})).unwrap();
+            h.app.status = None;
+            h.step(&json!({"key": key, "cmd": true, "alt": true})).unwrap();
+            h.frames(2);
+            let dialog = h.app.dialog.as_ref().unwrap_or_else(|| panic!("{id} opens the feature editor"));
+            assert_eq!(dialog.editing.map(|(feature, _)| feature), Some(features[0]), "{id} edits the selected feature");
+            assert_eq!(dialog.command(), Some("solid.box"), "{id} opens the Box editor");
+            assert!(!h.app.status.as_ref().is_some_and(|(_, _, error)| *error), "{id}: {:?}", h.app.status);
+            crate::dialogs::cancel(&mut h.app);
+            h.frames(1);
+            assert!(h.app.dialog.is_none(), "{id}: Cancel closes the editor");
+        }
+
+        // Several selected: Edit Feature takes one, as its menu entries say, and picks none.
+        h.app.run("select.clear", json!({})).unwrap();
+        let items: Vec<Value> = features.iter().map(|id| json!({"type": "feature", "id": id})).collect();
+        h.app.run("select.set", json!({"items": items})).unwrap();
+        h.app.status = None;
+        h.step(&json!({"key": "E", "cmd": true, "alt": true})).unwrap();
+        h.frames(2);
+        assert!(h.app.dialog.is_none() && h.app.tool.is_none(), "several selected: no editor opens");
+        let (text, _, error) = h.app.status.clone().expect("several selected: says what to pick");
+        assert!(!error, "{text}");
+        assert_eq!(text, h.app.tr_by_id("timeline.select_one_feature"), "{text}");
+
+        // Command search lists both, and choosing the first Edit Feature row edits the selected
+        // feature through the same path as the shortcut.
+        for id in ["timeline.edit", "timeline.redefine"] {
+            let spec = solidcraft_engine::find_command(id).unwrap_or_else(|| panic!("{id} is a command"));
+            assert!(crate::shortcut_box::listed(&h.app, spec), "{id} is listed in command search");
+        }
+        h.app.run("select.clear", json!({})).unwrap();
+        h.app.run("select.set", json!({"items": [{"type": "feature", "id": features[1]}]})).unwrap();
+        let rows = crate::shortcut_box::search(&h.app, "edit feature");
+        let ids: Vec<&str> = rows.iter().map(|row| row.0).collect();
+        assert!(ids.contains(&"timeline.edit"), "{ids:?}");
+        assert!(ids.contains(&"timeline.redefine"), "{ids:?}");
+        assert!(matches!(ids.first().copied(), Some("timeline.edit" | "timeline.redefine")), "the exact Edit Feature rows come first: {ids:?}");
+        h.call("ui.palette", json!({"text": "edit feature"}));
+        h.frames(3);
+        h.step(&json!({"key": "Enter"})).unwrap();
+        h.frames(2);
+        assert!(!h.app.ui.palette_open, "command search closes on choosing a row");
+        let dialog = h.app.dialog.as_ref().expect("choosing Edit Feature in command search opens the editor");
+        assert_eq!(dialog.editing.map(|(feature, _)| feature), Some(features[1]), "command search edits the selected feature");
+    }
 }
 
 #[cfg(test)]

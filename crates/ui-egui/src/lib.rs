@@ -4156,6 +4156,24 @@ impl SolveApp {
             design_properties::open_selected(self);
             return;
         }
+        // "Edit Feature" from a key, command search or `ui.start` edits the one feature
+        // selected in the History or the Browser, as the feature menus do. These two commands
+        // used to run with no `feature` and fail with "`feature` must be an id or name"
+        // (#35580); a script or agent still calls them with their own parameters.
+        if matches!(id, "timeline.edit" | "timeline.redefine") {
+            match timeline::selected_feature_ids(self).as_slice() {
+                [feature] => self.edit_feature(*feature),
+                [] => {
+                    self.set_status(tr!(self, "ui.edit_feature_select_first"), false);
+                    self.restore_command_tab();
+                }
+                _ => {
+                    self.set_status(tr!(self, "timeline.select_one_feature"), false);
+                    self.restore_command_tab();
+                }
+            }
+            return;
+        }
         if id == "sketch.edit" {
             self.start_sketch_edit(opener);
             return;
@@ -7622,6 +7640,8 @@ const STARTED_WITH_VALUES: &[&str] = &[
     "sketch.toggle_diameter",
     "sketch.toggle_driven",
     "tab.view.move_to_window",
+    "timeline.edit",
+    "timeline.redefine",
     "view.ambient_occlusion",
     "view.angle_readout",
     "view.layout",

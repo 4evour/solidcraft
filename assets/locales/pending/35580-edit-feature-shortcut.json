@@ -1,0 +1,26 @@
+{
+  "en": {
+    "ui.edit_feature_select_first": "Select a feature to edit first: click it in the Browser or the History."
+  },
+  "ar": {
+    "ui.edit_feature_select_first": "حدّد ميزة لتحريرها أولًا: انقر عليها في المستعرض أو في السجل."
+  },
+  "de": {
+    "ui.edit_feature_select_first": "Wählen Sie zuerst ein Merkmal zum Bearbeiten aus: Klicken Sie es im Browser oder im Verlauf an."
+  },
+  "he": {
+    "ui.edit_feature_select_first": "בחרו תחילה פיצ'ר לעריכה: לחצו עליו בעץ התכן או בציר הזמן."
+  },
+  "ja": {
+    "ui.edit_feature_select_first": "編集するフィーチャーを先に選択してください: ブラウザーまたは履歴でクリックします。"
+  },
+  "ko": {
+    "ui.edit_feature_select_first": "먼저 편집할 피처를 선택하세요: 브라우저 또는 기록에서 클릭합니다."
+  },
+  "vi": {
+    "ui.edit_feature_select_first": "Hãy chọn trước tính năng cần chỉnh sửa: nhấp vào tính năng đó trong Trình duyệt hoặc Lịch sử."
+  },
+  "zh": {
+    "ui.edit_feature_select_first": "请先选择要编辑的特征：在浏览器或历史记录中单击它。"
+  }
+}
